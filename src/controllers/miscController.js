@@ -80,7 +80,8 @@ async function enrichBudget(b, userId) {
   else if (o.period === 'yearly') { from = new Date(now.getFullYear(), 0, 1); to = new Date(now.getFullYear() + 1, 0, 1); }
   else { from = new Date(now.getFullYear(), now.getMonth(), 1); to = new Date(now.getFullYear(), now.getMonth() + 1, 1); }
   const q = { user: userId, type: { $in: ['expense', 'debit'] }, date: { $gte: from, $lt: to } };
-  if (o.category) q.category = o.category;
+  const catId = o.category && (o.category._id || o.category); // list() populates category -> object, not ObjectId
+  if (catId) q.category = catId;
   const agg = await Transaction.aggregate([{ $match: q }, { $group: { _id: null, total: { $sum: '$amount' } } }]);
   o.spent = round2(agg[0]?.total || 0);
   o.remaining = round2(o.amount - o.spent);
