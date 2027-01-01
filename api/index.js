@@ -20,6 +20,10 @@ async function ensureDb() {
 }
 
 module.exports = async (req, res) => {
+  // Answer CORS preflight before touching the DB: gating OPTIONS on
+  // ensureDb() meant a slow/failed DB connection returned a header-less
+  // 500, which browsers report as a CORS error.
+  if (req.method === 'OPTIONS') return app(req, res);
   try {
     await ensureDb();
   } catch (err) {
@@ -27,6 +31,12 @@ module.exports = async (req, res) => {
     if (!res.headersSent) {
       res.statusCode = 500;
       res.setHeader('content-type', 'application/json');
+      const origin = req.headers && req.headers.origin;
+      if (origin && app.isOriginAllowed && app.isOriginAllowed(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader('Vary', 'Origin');
+      }
       res.end(JSON.stringify({ success: false, message: 'Database connection failed' }));
     }
     return;
