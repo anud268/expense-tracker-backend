@@ -27,7 +27,7 @@ module.exports = async (req, res) => {
   try {
     await ensureDb();
   } catch (err) {
-    console.error('DB connect failed:', err.message);
+    console.error('DB connect failed:', err.name, err.message);
     if (!res.headersSent) {
       res.statusCode = 500;
       res.setHeader('content-type', 'application/json');
@@ -37,7 +37,11 @@ module.exports = async (req, res) => {
         res.setHeader('Access-Control-Allow-Credentials', 'true');
         res.setHeader('Vary', 'Origin');
       }
-      res.end(JSON.stringify({ success: false, message: 'Database connection failed' }));
+      // Surface the reason (no credentials in Mongo errors) — e.g. "MONGO_URI
+      // is not set…", "Authentication failed", or a server-selection timeout
+      // (wrong URI in Vercel env, or Atlas Network Access blocking Vercel IPs).
+      const reason = `${err.name || 'Error'}: ${(err.message || 'unknown error').replace(/\s+/g, ' ').slice(0, 220)}`;
+      res.end(JSON.stringify({ success: false, message: `Database connection failed: ${reason}` }));
     }
     return;
   }
